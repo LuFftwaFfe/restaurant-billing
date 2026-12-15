@@ -1,0 +1,951 @@
+/* Bundled so Tamil item names render correctly on any machine, regardless
+   of whether the OS has a Tamil-capable font/language pack installed
+   (Windows' built-in "Nirmala UI" only gets full Tamil glyph coverage once
+   the matching language pack is installed — not present on a fresh
+   install). Also used by src/main/printer/tamilImageRenderer.js for the
+   printed receipt, embedded there as a base64 data URI instead since that
+   renders from a data: URL with no relative path to resolve against. */
+@font-face {
+  font-family: 'Noto Sans Tamil';
+  src: url('../../../assets/fonts/NotoSansTamil-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Palette taken from the client logo: the deep brick red of its background,
+   the brighter red of its ribbon, and the cream of its lettering. Kept to
+   red + white/cream deliberately — no extra accent hues. */
+:root {
+  --bg: #faf6f1;          /* warm cream, replaces the old cool grey */
+  --panel: #ffffff;
+  --border: #e8ded3;
+  --text: #2a1e18;
+  --text-muted: #7c6a5e;
+  --primary: #b01e24;      /* ribbon red - primary buttons, active states */
+  --primary-hover: #8e181d;
+  --brand-deep: #7a1416;   /* logo background red - header bar, login screen */
+  --on-brand: #fdf6ec;     /* cream text/icons sitting on the deep red */
+  --danger: #5e0f11;       /* near-black maroon: clearly heavier than primary */
+  --success: #1f7a4c;
+  --radius: 8px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Topbar ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 20px;
+  background: var(--brand-deep);
+  border-bottom: 1px solid var(--brand-deep);
+}
+
+.brand { font-weight: 700; font-size: 1.1rem; color: var(--on-brand); letter-spacing: 0.5px; }
+
+.tabs { display: flex; gap: 4px; flex: 1; }
+
+.tab-btn {
+  padding: 8px 16px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 0.95rem;
+  color: rgba(253, 246, 236, 0.75);
+}
+.tab-btn:hover { background: rgba(253, 246, 236, 0.15); color: var(--on-brand); }
+/* Inverted rather than filled with --primary: a red fill would disappear
+   against the red bar behind it. */
+.tab-btn.active { background: var(--on-brand); color: var(--brand-deep); font-weight: 600; }
+
+.icon-btn {
+  border: 1px solid rgba(253, 246, 236, 0.35);
+  background: transparent;
+  color: var(--on-brand);
+  border-radius: var(--radius);
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+/* ---------- Views ---------- */
+main { flex: 1; overflow: auto; padding: 20px; }
+.view { display: none; }
+.view.active { display: block; }
+
+.view-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.menu-header-actions { display: flex; align-items: center; gap: 14px; }
+
+/* ---------- Billing screen ---------- */
+.billing-layout {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 20px;
+  height: calc(100vh - 100px);
+}
+
+.product-panel { display: flex; flex-direction: column; overflow: hidden; }
+
+/* Meal-period tabs on the left, menu search pinned to the right — its right
+   edge is the boundary with the cart panel. The input sits OUTSIDE
+   .category-tabs on purpose: that row is flex-wrap: wrap, so an input placed
+   inside it would drop to a second line at narrow widths instead of staying
+   in the corner. */
+.menu-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.menu-toolbar .category-tabs { margin-bottom: 0; flex: 1 1 auto; }
+
+.menu-search { margin-left: auto; flex: 0 0 220px; position: relative; }
+.menu-search input {
+  width: 100%;
+  padding: 6px 26px 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--panel);
+}
+.menu-search input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+/* Chrome's own search clear button only appears on hover and is easy to miss
+   at a counter, so it is suppressed in favour of the always-visible one. */
+.menu-search input::-webkit-search-cancel-button { display: none; }
+.menu-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  border: none;
+  background: none;
+  padding: 0;
+  line-height: 1;
+  font-size: 1.1rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.menu-search-clear:hover { color: var(--text); }
+
+/* Category filters, built from the live menu — see renderCategoryTabs.
+   Each bubble is two lines: the category name, and the serial numbers it
+   holds ("28-46", or "1, 3-8" once a number has been moved out of it). */
+.menu-category-tabs { margin-bottom: 12px; }
+.menu-category-tabs:empty { display: none; }
+.menu-category-tabs .category-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.2;
+  padding: 5px 14px;
+}
+.category-tab-range {
+  font-size: 0.7rem;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.category-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.category-tab {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.category-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+.category-sections { overflow-y: auto; padding-right: 4px; }
+
+.category-section { margin-bottom: 22px; }
+.category-section h3 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.product-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.product-tile {
+  width: 150px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 14px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  text-align: left;
+}
+.product-tile:hover { border-color: var(--primary); }
+/* Top-LEFT: the out-of-stock checkbox owns the right corner. */
+.product-serial {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+}
+.product-name { font-weight: 600; }
+.product-name-ta {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-family: 'Noto Sans Tamil', 'Nirmala UI', 'Segoe UI', system-ui, sans-serif;
+}
+.product-price { color: var(--text-muted); font-size: 0.9rem; }
+
+.cart-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+}
+.cart-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+}
+.cart-panel-header h2 { margin: 0; font-size: 1rem; }
+.next-bill-number { font-weight: 600; color: var(--text-muted); font-size: 0.95rem; }
+
+.cart-items { flex: 1; overflow-y: auto; }
+
+.cart-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.cart-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cart-qty-controls { display: flex; align-items: center; gap: 6px; }
+.qty-btn {
+  width: 24px; height: 24px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 4px;
+  cursor: pointer;
+}
+/* Typeable quantity: reaching 20 should not mean twenty presses of "+".
+   Width is fixed so the cart row grid does not reflow as digits are added. */
+.qty-value {
+  width: 42px;
+  padding: 3px 4px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.qty-value:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+.cart-line-total { font-variant-numeric: tabular-nums; }
+.remove-btn {
+  border: none; background: transparent; color: var(--danger); cursor: pointer; font-size: 0.9rem;
+}
+
+.cart-totals { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 8px; }
+.totals-row { display: flex; justify-content: space-between; padding: 4px 0; }
+.totals-row.grand { font-weight: 700; font-size: 1.1rem; }
+
+.cart-actions { display: flex; gap: 8px; margin-top: 12px; }
+.cart-actions .btn { flex: 1; }
+
+.status-msg { margin-top: 10px; font-size: 0.85rem; color: var(--success); min-height: 1.2em; }
+.status-msg.error { color: var(--danger); }
+
+/* ---------- Payment method ---------- */
+.payment-method-group { margin-top: 12px; }
+.payment-label { font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 6px; }
+.payment-toggle { display: flex; gap: 8px; }
+.payment-btn,
+.order-type-btn {
+  flex: 1;
+  padding: 9px 0;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+.payment-btn.active,
+.order-type-btn.active { background: var(--primary); border-color: var(--primary); color: white; }
+
+/* ---------- Order type (Dine-In / Parcel) ---------- */
+/* Sits directly under the cart header, above the items, so the choice reads as
+   the heading the order is being built under rather than a trailing option. */
+.order-type-group { margin: 0 0 10px; }
+.cart-section-heading {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+
+/* ---------- Product / item images ---------- */
+.product-image {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--bg);
+}
+.product-image-placeholder {
+  border: 1px dashed var(--border);
+}
+.table-thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 6px;
+  display: block;
+}
+.table-thumb-placeholder { background: var(--bg); border: 1px dashed var(--border); }
+
+.image-picker { display: flex; align-items: center; gap: 10px; }
+.image-preview {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+/* ---------- Reports ---------- */
+.report-panel { margin-top: 20px; }
+.report-panel h3 { margin-bottom: 8px; font-size: 0.95rem; }
+.totals-footer-row td {
+  font-weight: 700;
+  border-top: 2px solid var(--text);
+  border-bottom: none;
+  background: var(--bg);
+}
+
+/* ---------- Manage Categories ---------- */
+/* Wide enough that the three meal periods sit comfortably side by side, and
+   tall enough that the lists below don't need their own scrollbars.
+   Deliberately doubled up as `.modal-box.modal-box-wide`: `.modal-box`'s
+   own `width: 380px` is declared later in this file, so at equal
+   specificity it used to win and this "wide" box silently rendered at the
+   narrow width. */
+.modal-box.modal-box-wide { width: min(1100px, 95vw); max-height: 92vh; }
+.category-manage-columns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 28px; margin-top: 8px; }
+.category-manage-column h4 { margin: 0 0 8px; font-size: 0.95rem; }
+/* Deliberately uncapped — an inner scrollbar per column made categories easy
+   to miss; the box itself grows instead. */
+.category-manage-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.category-manage-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+.category-manage-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Inline rename editor, shown in place of the name when Rename is clicked.
+   Electron has no window.prompt(), so renaming happens right in the row. */
+.category-rename-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  font-size: 0.88rem;
+  color: var(--text);
+}
+.category-add-row { display: flex; gap: 6px; }
+.category-add-row input {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.empty-hint { color: var(--text-muted); font-size: 0.9rem; padding: 12px 0; }
+
+/* Inactive menu items, visible only with "Show inactive items" ticked —
+   dimmed so they can't be mistaken for items still on sale. */
+.menu-row-inactive { opacity: 0.55; }
+.menu-row-inactive .table-thumb { filter: grayscale(1); }
+
+/* ---------- Buttons ---------- */
+.btn {
+  padding: 9px 16px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.btn-primary { background: var(--primary); color: white; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-secondary { background: var(--panel); border-color: var(--border); color: var(--text); }
+.btn-secondary:hover { background: var(--bg); }
+/* Filled deep maroon rather than the brand red, so a destructive action never
+   looks like an ordinary primary one now that the brand colour is itself red. */
+.btn-danger { background: var(--danger); border-color: var(--danger); color: #fdf6ec; }
+.btn-danger:hover { background: #4a0c0e; border-color: #4a0c0e; }
+.btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* ---------- Tables ---------- */
+.data-table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: var(--radius); overflow: hidden; }
+.data-table th, .data-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.data-table th { color: var(--text-muted); font-weight: 600; }
+.table-actions { display: flex; gap: 6px; }
+
+.history-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.history-filters input, .history-filters select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--panel);
+}
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+.checkbox-label input { padding: 0; }
+
+.badge-voided {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: white;
+  background: var(--danger);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.void-reason-panel {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.void-reason-panel p { margin: 0 0 8px; font-size: 0.85rem; color: var(--text-muted); }
+
+/* ---------- Modals ---------- */
+.modal {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.4);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100; /* below .login-overlay (1000), above the app shell */
+}
+.modal.hidden { display: none; }
+.hidden { display: none !important; }
+.modal-box {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 20px;
+  width: 380px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.modal-box h3 { margin-top: 0; }
+
+/* Title row carrying the always-visible top-right Cancel. Sticky so it stays
+   reachable in a long popup (Settings scrolls well past one screen). */
+.modal-header {
+  position: sticky;
+  top: -20px; /* cancels .modal-box's 20px padding so nothing peeks above */
+  z-index: 1;
+  background: var(--panel);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -20px -20px 8px;
+  padding: 20px 20px 8px;
+}
+.modal-header h3 { margin: 0; }
+.modal-cancel-top { flex-shrink: 0; }
+
+/* Confirmation prompt — must paint above the popup it is asking about, and
+   above the login overlay's z-index: 1000. */
+.confirm-dialog { z-index: 1100; }
+.confirm-dialog-box { width: 340px; }
+/* pre-line so a multi-line message renders as written. Without it every 
+
+   collapses to a space — which is what was happening to the end-of-day
+   confirmations in cash.js. */
+.confirm-dialog-message { margin: 0 0 16px; font-size: 0.95rem; white-space: pre-line; }
+.modal-box label {
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 0.85rem; color: var(--text-muted);
+  margin-bottom: 12px;
+}
+.modal-box input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+
+/* Tamil name box in the menu item form, with its Suggest button. */
+.tamil-name-field { display: flex; gap: 8px; align-items: center; }
+.tamil-name-field input { flex: 1; }
+.field-hint { font-size: 0.78rem; color: var(--text-muted); min-height: 1.1em; }
+.field-hint-warn { color: #9a6700; }
+/* Tamil name under the English one in the Menu Management table. */
+.menu-name-ta { display: block; font-size: 0.8rem; color: var(--text-muted); }
+.menu-name-ta-missing { font-style: italic; }
+
+/* ---------- Password show/hide (see passwordToggle.js) ---------- */
+/* Wraps a password input so the eye button can sit inside its right edge.
+   display:flex means it drops into the flex-column <label> exactly where
+   the bare input used to, in both .modal-box and .login-box. */
+.password-field { position: relative; display: flex; }
+/* padding-right keeps typed text from running underneath the button. The
+   existing .modal-box input / .login-box input rules still supply the
+   border, radius and font, so these fields look like every other input. */
+.password-field input { flex: 1; padding-right: 38px; }
+.password-toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.password-toggle:hover { color: var(--text); }
+.password-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+.modal-box label.toggle-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+.toggle-switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--border);
+  border-radius: 22px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  bottom: 3px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.15s ease;
+}
+.toggle-switch input:checked + .toggle-slider { background: var(--primary); }
+.toggle-switch input:checked + .toggle-slider::before { transform: translateX(18px); }
+.modal-error { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; }
+.hint-text { color: var(--text-muted); font-size: 0.8rem; margin: 0 0 8px; }
+/* Set apart so irreversible actions never blend into ordinary settings. */
+.danger-zone {
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-top: 4px;
+}
+.danger-zone h4 { margin: 0 0 8px; color: var(--danger); }
+.danger-confirm-message { font-size: 0.9rem; color: var(--danger); font-weight: 600; margin: 0 0 8px; }
+
+.diagnostics-output {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 8px 0 0;
+}
+.bill-detail-total { text-align: right; margin-top: 10px; }
+
+/* ---------- Login overlay ---------- */
+/* #appShell wraps the topbar+main; display:contents keeps them acting as
+   direct children of body's flex layout when visible. The .hidden utility
+   above (display:none!important) hides the whole shell while logged out. */
+#appShell { display: contents; }
+
+.login-overlay {
+  position: fixed; inset: 0;
+  background: var(--brand-deep);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000;
+}
+.login-box {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 32px;
+  width: 340px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28); /* lifts the card off the red */
+}
+.login-title { margin: 0 0 20px; font-size: 1.3rem; text-align: center; color: var(--brand-deep); }
+.login-box label {
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 0.85rem; color: var(--text-muted);
+  margin-bottom: 12px;
+}
+.login-box input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+.role-toggle { display: flex; gap: 8px; margin-bottom: 16px; }
+.role-btn {
+  flex: 1; padding: 10px 0;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: var(--radius);
+  cursor: pointer; font-weight: 600; color: var(--text);
+}
+.role-btn.active { background: var(--primary); border-color: var(--primary); color: white; }
+.login-submit { width: 100%; margin-top: 4px; }
+
+/* ---------- Cash Balance ---------- */
+/* Three session panels side by side on a counter monitor, stacking on a
+   narrow window. Each is self-contained: count, figures, actions. */
+.cash-sessions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.cash-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+}
+/* A closed session is settled history, so it recedes rather than competing
+   with the session still being worked on. */
+.cash-panel-closed { background: var(--bg); }
+
+.cash-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.cash-panel-header h3 { margin: 0; font-size: 1rem; }
+
+.cash-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.cash-badge-open { background: var(--primary); color: #fff; }
+.cash-badge-closed { background: var(--border); color: var(--text-muted); }
+
+.cash-denoms {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.cash-denom { display: flex; flex-direction: column; gap: 3px; }
+.cash-denom-face { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; }
+.cash-denom input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.9rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  background: var(--panel);
+  color: var(--text);
+}
+.cash-denom input:disabled { background: var(--bg); color: var(--text-muted); }
+.cash-denom-coins { grid-column: 1 / -1; }
+
+.cash-lines { border-top: 1px solid var(--border); padding-top: 10px; }
+.cash-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.cash-line-muted { color: var(--text-muted); font-size: 0.82rem; }
+.cash-line-muted em { font-style: normal; }
+.cash-line-strong { font-weight: 700; }
+.cash-line-total {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding-top: 8px;
+  font-size: 1.05rem;
+}
+.cash-plus { color: var(--success); }
+.cash-minus { display: flex; align-items: center; gap: 4px; }
+
+.cash-handover-input {
+  width: 100px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  background: var(--panel);
+  color: var(--text);
+}
+.cash-handover-input:disabled { background: var(--bg); color: var(--text-muted); }
+
+/* The variance is the reason this screen exists — it gets the loudest
+   treatment on the panel when it is non-zero. */
+.cash-variance {
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 5px 0;
+}
+.cash-variance-ok { color: var(--success); font-weight: 600; }
+.cash-variance-bad {
+  color: var(--danger);
+  background: #f7e9e9;
+  border-radius: 6px;
+  padding: 6px 10px;
+  letter-spacing: 0.03em;
+}
+
+/* Shown when bills were voided after a session was closed, so the frozen
+   snapshot no longer matches the live total. */
+.cash-stale { color: var(--danger); font-size: 0.78rem; }
+
+.cash-actions { display: flex; gap: 8px; margin-top: 14px; }
+.cash-actions .btn { flex: 1; }
+.cash-panel-error { min-height: 0; margin: 8px 0 0; }
+.cash-date-label { font-size: 0.85rem; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+
+/* ---------- New Order: uncounted-drawer warning ---------- */
+.cash-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #fdf3e3;
+  border: 1px solid #e3c893;
+  color: #6b4a12;
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+}
+.cash-banner-dismiss {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+
+/* ---------- Out-of-stock item toggle ---------- */
+/* The tile is itself a button, so the toggle is positioned over it and stops
+   its own clicks from bubbling (see buildProductTile in billing.js). */
+.product-tile { position: relative; }
+
+.product-stock-toggle {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--success);
+  z-index: 2;
+}
+
+/* Dimmed and un-addable — but the checkbox above stays fully live, since that
+   is the manual way back to available. */
+.product-tile-out,
+.product-tile-unpriced {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--bg);
+}
+.product-tile-out .product-stock-toggle,
+.product-tile-unpriced .product-stock-toggle {
+  opacity: 1;          /* never fades with the rest of the tile */
+  cursor: pointer;
+}
+/* A separate class from -out on purpose: an item can be both unpriced and out
+   of stock, and they are different problems with different fixes. */
+.product-out-badge,
+.product-unpriced-badge {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--danger);
+}
+/* The owner's unfinished work, not a kitchen problem — muted rather than the
+   danger maroon the out-of-stock badge uses. */
+.product-unpriced-badge { color: var(--text-muted); }
+.product-price-unset { color: var(--text-muted); font-style: italic; }
+.menu-price-unset { color: var(--text-muted); font-style: italic; }
+
+/* ---------- End of day count ---------- */
+/* Sits below the three session panels and reads as separate from them: it is
+   an audit record, not a fourth session, and nothing here reconciles. */
+.cash-day-closing {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 2px solid var(--border);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.cash-day-closing .cash-denoms {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  max-width: 900px;
+}
+.cash-day-closing .cash-denom-coins { grid-column: auto; }
+.cash-day-closing .cash-lines { max-width: 900px; }
+.cash-day-closing .cash-actions { max-width: 320px; }
+
+.cash-day-closing-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.cash-day-closing-header h3 { margin: 0; font-size: 1rem; }
+.cash-day-closing-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.cash-day-closing-hint {
+  margin: 0 0 14px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  max-width: 620px;
+}
+.cash-day-closing-meta {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.cash-edits-toggle {
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  font-size: 0.78rem;
+  padding: 0;
+  text-decoration: underline;
+}
+.cash-edits-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cash-edits-list li { padding: 2px 0; }
+.cash-edit-by { color: var(--text-muted); opacity: 0.8; }

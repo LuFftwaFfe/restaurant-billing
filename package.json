@@ -1,0 +1,51 @@
+{
+  "name": "restaurant-billing",
+  "version": "3.6.0",
+  "description": "Restaurant billing management desktop app for a single-counter billing manager.",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "postinstall": "electron-builder install-app-deps",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "exceljs": "^4.4.0",
+    "node-thermal-printer": "^4.4.4"
+  },
+  "devDependencies": {
+    "electron": "^32.2.7",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.restaurantbilling.app",
+    "productName": "Restaurant Billing",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "afterPack": "scripts/afterPack.js",
+    "extraResources": [
+      {
+        "from": "seed",
+        "to": "seed"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "${productName} Setup ${version} (80mm Printer).${ext}"
+    }
+  }
+}

@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' file:" />
+  <title>Restaurant Billing</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Login overlay -->
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-box">
+      <h2 class="login-title">Restaurant Billing</h2>
+      <div class="role-toggle">
+        <button type="button" class="role-btn active" data-role="owner">Owner</button>
+        <button type="button" class="role-btn" data-role="biller">Biller</button>
+      </div>
+      <label>Password<input type="password" id="loginPassword" autocomplete="off" /></label>
+      <p class="modal-error" id="loginError"></p>
+      <button id="loginSubmitBtn" class="btn btn-primary login-submit">Login</button>
+    </div>
+  </div>
+
+  <div id="appShell" class="hidden">
+    <header class="topbar">
+      <div class="brand">Restaurant Billing</div>
+      <nav class="tabs">
+        <button class="tab-btn active" data-view="billing">New Order</button>
+        <button class="tab-btn" data-view="menu">Menu</button>
+        <button class="tab-btn" data-view="history">History</button>
+        <button class="tab-btn" data-view="cash">Cash Balance</button>
+        <button class="tab-btn" data-view="reports">Reports</button>
+      </nav>
+      <button id="lockBtn" class="icon-btn" title="Lock / Switch User">🔒</button>
+      <button id="settingsBtn" class="icon-btn" title="Settings">⚙</button>
+    </header>
+
+    <main>
+    <!-- New Order / Billing view -->
+    <section id="view-billing" class="view active">
+      <div class="billing-layout">
+        <div class="product-panel">
+          <div id="cashOpeningBanner" class="cash-banner hidden">
+            <span id="cashOpeningBannerText"></span>
+            <button type="button" id="cashBannerDismissBtn" class="cash-banner-dismiss" title="Dismiss">&times;</button>
+          </div>
+          <div class="menu-toolbar">
+            <div class="category-tabs" id="mealPeriodTabs">
+              <button class="category-tab active" data-meal-period="breakfast">Breakfast</button>
+              <button class="category-tab" data-meal-period="lunch">Lunch</button>
+              <button class="category-tab" data-meal-period="dinner">Dinner</button>
+            </div>
+            <div class="menu-search">
+              <input type="search" id="menuSearchInput" autocomplete="off"
+                     placeholder="Search number or name" aria-label="Search the menu" />
+              <button type="button" id="menuSearchClearBtn" class="menu-search-clear hidden"
+                      title="Clear search" aria-label="Clear search">&times;</button>
+            </div>
+          </div>
+          <div class="category-tabs menu-category-tabs" id="menuCategoryTabs"></div>
+          <div class="category-sections" id="categorySections"></div>
+        </div>
+        <aside class="cart-panel">
+          <div class="cart-panel-header">
+            <h2>Current Order</h2>
+            <span class="next-bill-number" id="nextBillNumber"></span>
+          </div>
+          <div class="order-type-group">
+            <span class="payment-label">Order Type</span>
+            <div class="payment-toggle" id="orderTypeToggle">
+              <button class="order-type-btn" data-order-type="dine_in">Dine-In</button>
+              <button class="order-type-btn" data-order-type="parcel">Parcel</button>
+            </div>
+          </div>
+          <h3 class="cart-section-heading" id="cartSectionHeading">Select an order type to begin</h3>
+          <div class="cart-items" id="cartItems">
+            <p class="empty-hint">No items yet. Click a product to add it.</p>
+          </div>
+          <div class="cart-totals">
+            <div class="totals-row grand">
+              <span>Total</span>
+              <span id="cartTotal">Rs. 0.00</span>
+            </div>
+          </div>
+          <div class="payment-method-group">
+            <span class="payment-label">Payment Method</span>
+            <div class="payment-toggle">
+              <button class="payment-btn" data-method="cash">Cash</button>
+              <button class="payment-btn" data-method="upi">UPI</button>
+            </div>
+          </div>
+          <div class="cart-actions">
+            <button id="clearOrderBtn" class="btn btn-secondary">Clear Order</button>
+            <button id="printBillBtn" class="btn btn-primary">Generate Bill</button>
+          </div>
+          <p id="billStatus" class="status-msg"></p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Menu Management view -->
+    <section id="view-menu" class="view">
+      <div class="view-header">
+        <h2>Menu Management</h2>
+        <div class="menu-header-actions">
+          <label class="checkbox-label"><input type="checkbox" id="filterShowInactiveItems" /> Show inactive items</label>
+          <button id="manageCategoriesBtn" class="btn btn-secondary">Manage Categories</button>
+          <button id="addMenuItemBtn" class="btn btn-primary">Add Item</button>
+        </div>
+      </div>
+      <table class="data-table" id="menuTable">
+        <thead>
+          <tr>
+            <th></th>
+            <th>#</th>
+            <th>Name</th>
+            <th>Meal Period</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="menuTableBody"></tbody>
+      </table>
+    </section>
+
+    <!-- Bill History view -->
+    <section id="view-history" class="view">
+      <div class="view-header">
+        <h2>Bill History</h2>
+        <div class="history-filters">
+          <input type="date" id="filterFromDate" />
+          <input type="date" id="filterToDate" />
+          <input type="text" inputmode="numeric" autocomplete="off" id="filterBillNumber" placeholder="Bill #" />
+          <select id="filterStatus">
+            <option value="active" selected>Active</option>
+            <option value="voided">Voided</option>
+            <option value="all">All</option>
+          </select>
+          <select id="filterOrderType">
+            <option value="" selected>All types</option>
+            <option value="dine_in">Dine-In</option>
+            <option value="parcel">Parcel</option>
+          </select>
+          <button id="applyFiltersBtn" class="btn btn-secondary">Filter</button>
+        </div>
+      </div>
+      <table class="data-table" id="historyTable">
+        <thead>
+          <tr>
+            <th>Bill #</th>
+            <th>Date</th>
+            <th>Type</th>
+            <th>Payment</th>
+            <th>Items</th>
+            <th>Total</th>
+            <th>Prints</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="historyTableBody"></tbody>
+      </table>
+
+      <div class="report-panel hidden" id="voidedBillsSection">
+        <h3>Voided Bills</h3>
+        <div class="table-scroll">
+          <table class="data-table" id="voidedTable">
+            <thead>
+              <tr>
+                <th>Bill #</th>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Payment</th>
+                <th>Items</th>
+                <th>Total</th>
+                <th>Void Reason</th>
+                <th>Voided At</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="voidedTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cash Balance view -->
+    <section id="view-cash" class="view">
+      <div class="view-header">
+        <h2>Cash Balance</h2>
+        <div class="history-filters">
+          <label class="cash-date-label">Business day
+            <input type="date" id="cashDate" />
+          </label>
+          <button id="cashRefreshBtn" class="btn btn-secondary">Show</button>
+        </div>
+      </div>
+      <p id="cashStatus" class="status-msg"></p>
+      <div id="cashSessions" class="cash-sessions"></div>
+      <div id="cashDayClosing" class="cash-day-closing"></div>
+    </section>
+
+    <!-- Reports view -->
+    <section id="view-reports" class="view">
+      <div class="view-header">
+        <h2>Reports</h2>
+        <div class="history-filters">
+          <select id="reportGranularity">
+            <option value="day">Day</option>
+            <option value="week">Week</option>
+            <option value="month">Month</option>
+            <option value="year">Year</option>
+          </select>
+          <input type="date" id="reportFromDate" />
+          <input type="date" id="reportToDate" />
+          <button id="runReportsBtn" class="btn btn-secondary">Run</button>
+          <button id="exportReportBtn" class="btn btn-secondary">Export to Excel</button>
+        </div>
+      </div>
+
+      <div class="report-panel" id="reportItemSalesPanel">
+        <h3>Items Sold</h3>
+        <div class="table-scroll">
+          <table class="data-table" id="itemSalesTable">
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th>Item</th>
+                <th>Breakfast Qty</th>
+                <th>Breakfast Revenue</th>
+                <th>Lunch Qty</th>
+                <th>Lunch Revenue</th>
+                <th>Dinner Qty</th>
+                <th>Dinner Revenue</th>
+                <th>Total Qty</th>
+                <th>Total Revenue</th>
+              </tr>
+            </thead>
+            <tbody id="itemSalesTableBody"></tbody>
+            <tfoot>
+              <tr class="totals-footer-row">
+                <td colspan="2">Total (all items shown)</td>
+                <td id="totalBreakfastQty">–</td>
+                <td id="totalBreakfastRevenue">–</td>
+                <td id="totalLunchQty">–</td>
+                <td id="totalLunchRevenue">–</td>
+                <td id="totalDinnerQty">–</td>
+                <td id="totalDinnerRevenue">–</td>
+                <td id="totalOverallQty">–</td>
+                <td id="totalOverallRevenue">–</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="report-panel" id="reportRevenuePanel">
+        <h3>Revenue — Cash/UPI by Meal Period</h3>
+        <div class="table-scroll">
+          <table class="data-table" id="revenueTable">
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th>Payment Method</th>
+                <th>Breakfast</th>
+                <th>Lunch</th>
+                <th>Dinner</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="revenueTableBody"></tbody>
+            <tfoot>
+              <tr class="totals-footer-row">
+                <td colspan="2">Grand Total</td>
+                <td id="revTotalBreakfast">–</td>
+                <td id="revTotalLunch">–</td>
+                <td id="revTotalDinner">–</td>
+                <td id="revTotalOverall">–</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="report-panel" id="reportUnpaidPanel">
+        <h3>Unpaid Orders</h3>
+        <div class="table-scroll">
+          <table class="data-table" id="unpaidTable">
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th>Breakfast</th>
+                <th>Lunch</th>
+                <th>Dinner</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="unpaidTableBody"></tbody>
+            <tfoot>
+              <tr class="totals-footer-row">
+                <td>Total (all periods shown)</td>
+                <td id="unpaidTotalBreakfast">–</td>
+                <td id="unpaidTotalLunch">–</td>
+                <td id="unpaidTotalDinner">–</td>
+                <td id="unpaidTotalOverall">–</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+    </main>
+  </div>
+
+  <!-- Menu item add/edit modal -->
+  <div id="menuItemModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="menuItemModalTitle">Add Menu Item</h3>
+        <button id="menuItemTopCancelBtn" class="btn btn-secondary btn-sm modal-cancel-top">Cancel</button>
+      </div>
+      <label>Serial Number<input type="number" id="menuItemSerial" min="1" step="1" /></label>
+      <label>Name<input type="text" id="menuItemName" /></label>
+      <!-- Filled in automatically from the English name (see suggestTamil in
+           menu.js). Editable: whatever is in the box when Save is pressed is
+           what prints on the receipt. -->
+      <label>Tamil Name
+        <div class="tamil-name-field">
+          <input type="text" id="menuItemNameTa" lang="ta" autocomplete="off" />
+          <button type="button" id="menuItemSuggestTaBtn" class="btn btn-secondary btn-sm"
+                  title="Fill in the Tamil name again from the English name">Suggest</button>
+        </div>
+        <span class="field-hint" id="menuItemNameTaHint"></span>
+      </label>
+      <label>Category
+        <select id="menuItemCategory"></select>
+      </label>
+      <label>Price (Rs.)
+        <input type="number" id="menuItemPrice" min="0.01" step="0.01"
+               placeholder="Leave empty if not decided yet" />
+      </label>
+      <label>Image
+        <div class="image-picker">
+          <img id="menuItemImagePreview" class="image-preview hidden" alt="Item image preview" />
+          <button type="button" id="menuItemImageBtn" class="btn btn-secondary btn-sm">Upload Image</button>
+        </div>
+      </label>
+      <p class="modal-error" id="menuItemError"></p>
+      <div class="modal-actions">
+        <button id="menuItemCloseBtn" class="btn btn-secondary">Close</button>
+        <button id="menuItemSaveBtn" class="btn btn-primary">Save and Exit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Price history modal -->
+  <div id="priceHistoryModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="priceHistoryTitle">Price History</h3>
+        <button id="priceHistoryTopCancelBtn" class="btn btn-secondary btn-sm modal-cancel-top">Cancel</button>
+      </div>
+      <table class="data-table">
+        <thead><tr><th>Price</th><th>Effective From</th></tr></thead>
+        <tbody id="priceHistoryTableBody"></tbody>
+      </table>
+      <div class="modal-actions">
+        <button id="priceHistoryCloseBtn" class="btn btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bill detail modal (used from History) -->
+  <div id="billDetailModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="billDetailTitle">Bill</h3>
+        <button id="billDetailTopCancelBtn" class="btn btn-secondary btn-sm modal-cancel-top">Cancel</button>
+      </div>
+      <div id="billDetailBody"></div>
+
+      <div id="voidReasonPanel" class="void-reason-panel">
+        <p>Reason for voiding this bill:</p>
+        <label class="checkbox-label"><input type="radio" name="voidReasonOption" id="voidReasonWrongOrder" checked /> Wrong order</label>
+        <label class="checkbox-label"><input type="radio" name="voidReasonOption" id="voidReasonUnpaid" /> Unpaid</label>
+        <div class="modal-actions">
+          <button id="voidReasonConfirmBtn" class="btn btn-danger">Confirm Void</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="billDetailCloseBtn" class="btn btn-secondary">Close</button>
+        <button id="billDetailRestoreBtn" class="btn btn-primary hidden">Restore Bill</button>
+        <button id="billDetailReprintBtn" class="btn btn-primary">Reprint</button>
+      </div>
+      <p class="modal-error" id="billDetailError"></p>
+    </div>
+  </div>
+
+  <!-- Manage Categories modal -->
+  <div id="categoriesModal" class="modal hidden">
+    <div class="modal-box modal-box-wide">
+      <div class="modal-header">
+        <h3>Manage Categories</h3>
+        <button id="categoriesTopCancelBtn" class="btn btn-secondary btn-sm modal-cancel-top">Cancel</button>
+      </div>
+      <div class="category-manage-columns">
+        <div class="category-manage-column">
+          <h4>Breakfast</h4>
+          <ul class="category-manage-list" id="breakfastCategoryList"></ul>
+          <div class="category-add-row">
+            <input type="text" id="newBreakfastCategoryName" placeholder="New category name" />
+            <button class="btn btn-secondary btn-sm" data-meal-period="breakfast" id="addBreakfastCategoryBtn">Add</button>
+          </div>
+        </div>
+        <div class="category-manage-column">
+          <h4>Lunch</h4>
+          <ul class="category-manage-list" id="lunchCategoryList"></ul>
+          <div class="category-add-row">
+            <input type="text" id="newLunchCategoryName" placeholder="New category name" />
+            <button class="btn btn-secondary btn-sm" data-meal-period="lunch" id="addLunchCategoryBtn">Add</button>
+          </div>
+        </div>
+        <div class="category-manage-column">
+          <h4>Dinner</h4>
+          <ul class="category-manage-list" id="dinnerCategoryList"></ul>
+          <div class="category-add-row">
+            <input type="text" id="newDinnerCategoryName" placeholder="New category name" />
+            <button class="btn btn-secondary btn-sm" data-meal-period="dinner" id="addDinnerCategoryBtn">Add</button>
+          </div>
+        </div>
+      </div>
+      <p class="modal-error" id="categoriesError"></p>
+      <div class="modal-actions">
+        <button id="categoriesCloseBtn" class="btn btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export report to Excel modal -->
+  <div id="exportReportModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Export Reports to Excel</h3>
+        <button id="exportReportTopCancelBtn" class="btn btn-secondary btn-sm modal-cancel-top">Cancel</button>
+      </div>
+      <label>From Date<input type="date" id="exportFromDate" /></label>
+      <label>To Date<input type="date" id="exportToDate" /></label>
+      <p class="modal-error" id="exportReportStatus"></p>
+      <div class="modal-actions">
+        <button id="exportReportCloseBtn" class="btn btn-secondary">Close</button>
+        <button id="exportReportConfirmBtn" class="btn btn-primary">Export</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings modal -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Settings</h3>
+        <button id="settingsTopCancelBtn" class="btn btn-secondary btn-sm modal-cancel-top">Cancel</button>
+      </div>
+      <label>Business Name<input type="text" id="setBusinessName" /></label>
+      <label>Address Line<input type="text" id="setAddressLine" /></label>
+      <label>Phone<input type="text" id="setPhone" /></label>
+      <label>GSTIN<input type="text" id="setGstin" /></label>
+      <label>Footer Message<input type="text" id="setFooterMessage" /></label>
+      <label>Currency Symbol<input type="text" id="setCurrencySymbol" /></label>
+      <hr />
+      <label class="toggle-row">
+        <span>Enable GST on Bills</span>
+        <span class="toggle-switch">
+          <input type="checkbox" id="setGstEnabled" />
+          <span class="toggle-slider"></span>
+        </span>
+      </label>
+      <label>CGST Rate (%)<input type="number" id="setCgstRate" min="0" max="100" step="0.01" /></label>
+      <label>SGST Rate (%)<input type="number" id="setSgstRate" min="0" max="100" step="0.01" /></label>
+      <hr />
+      <label>Printer Interface
+        <input type="text" id="setPrinterInterface" placeholder="printer:MyThermalPrinter or COM3" />
+      </label>
+      <label>Paper Size
+        <select id="setPaperSize">
+          <option value="80">80 mm roll - 48 characters, 576 dots</option>
+          <option value="58">58 mm roll - 32 characters, 384 dots</option>
+          <option value="custom">Custom</option>
+        </select>
+      </label>
+      <!-- Driven by Paper Size above, and read-only unless it is set to
+           Custom. Character width and dot width only mean anything as a
+           pair: setting one without the other prints Tamil name images at
+           the wrong scale, which is easy to do and hard to spot. -->
+      <label>Printer Char Width<input type="number" id="setPrinterWidth" min="20" max="64" /></label>
+      <label>Printer Width (dots)
+        <input type="number" id="setPrinterDotWidth" min="200" max="1000" placeholder="384 = 58mm, 576 = 80mm" />
+      </label>
+      <div class="modal-actions">
+        <button id="testPrintBtn" class="btn btn-secondary">Test Print</button>
+      </div>
+      <p class="modal-error" id="settingsStatus"></p>
+      <hr />
+      <h4>Change Owner Password</h4>
+      <label>Current Password<input type="password" id="ownerCurrentPassword" autocomplete="off" /></label>
+      <label>New Password<input type="password" id="ownerNewPassword" autocomplete="off" /></label>
+      <label>Confirm New Password<input type="password" id="ownerConfirmPassword" autocomplete="off" /></label>
+      <div class="modal-actions">
+        <button id="changeOwnerPasswordBtn" class="btn btn-secondary">Change Owner Password</button>
+      </div>
+
+      <h4>Change Biller Password</h4>
+      <label>New Password<input type="password" id="billerNewPassword" autocomplete="off" /></label>
+      <label>Confirm New Password<input type="password" id="billerConfirmPassword" autocomplete="off" /></label>
+      <div class="modal-actions">
+        <button id="changeBillerPasswordBtn" class="btn btn-secondary">Change Biller Password</button>
+      </div>
+      <p class="modal-error" id="passwordChangeStatus"></p>
+
+      <hr />
+      <h4>Diagnostics</h4>
+      <p class="hint-text">Use this when something isn't working on a counter machine — click Run Check, then send the result.</p>
+      <div class="modal-actions">
+        <button id="runDiagnosticsBtn" class="btn btn-secondary">Run Check</button>
+        <button id="copyDiagnosticsBtn" class="btn btn-secondary hidden">Copy Result</button>
+      </div>
+      <pre id="diagnosticsOutput" class="diagnostics-output hidden"></pre>
+
+      <hr />
+      <div class="danger-zone">
+        <h4>Danger Zone</h4>
+        <p class="hint-text">
+          Replace this computer's menu with the one built into the app — use this
+          if the menu here is missing Tamil names or differs from the main counter.
+          Your existing photo files are never deleted.
+        </p>
+        <div class="modal-actions">
+          <button id="importBundledMenuBtn" class="btn btn-secondary">Import Bundled Menu</button>
+        </div>
+        <p class="hint-text">
+          Permanently delete every past bill. The menu, photos and all settings are kept.
+        </p>
+        <div class="modal-actions">
+          <button id="clearHistoryBtn" class="btn btn-danger">Clear Sales History</button>
+        </div>
+        <p class="modal-error" id="dangerZoneStatus"></p>
+      </div>
+
+      <div class="modal-actions">
+        <button id="settingsCloseBtn" class="btn btn-secondary">Close</button>
+        <button id="settingsSaveBtn" class="btn btn-primary">Save and Exit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Typed confirmation for irreversible actions. Separate from the shared
+       yes/no dialog because a mis-click must not be able to destroy data. -->
+  <div id="dangerConfirmModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="dangerConfirmTitle">Confirm</h3>
+        <button id="dangerConfirmTopCancelBtn" class="btn btn-secondary btn-sm modal-cancel-top">Cancel</button>
+      </div>
+      <p id="dangerConfirmMessage" class="danger-confirm-message"></p>
+      <p id="dangerConfirmKeeps" class="hint-text"></p>
+      <label>Type <strong>DELETE</strong> to confirm
+        <input type="text" id="dangerConfirmInput" autocomplete="off" placeholder="DELETE" />
+      </label>
+      <div class="modal-actions">
+        <button id="dangerConfirmCancelBtn" class="btn btn-secondary">Close</button>
+        <button id="dangerConfirmProceedBtn" class="btn btn-danger" disabled>Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shared confirmation dialog (see modal.js). Declared last so it paints
+       above the popup it is asking about. -->
+  <div id="confirmDialog" class="modal confirm-dialog hidden">
+    <div class="modal-box confirm-dialog-box">
+      <p id="confirmDialogMessage" class="confirm-dialog-message"></p>
+      <div class="modal-actions">
+        <button id="confirmDialogNoBtn" class="btn btn-secondary">No</button>
+        <button id="confirmDialogYesBtn" class="btn btn-primary">Yes</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/format.js"></script>
+  <script src="js/modal.js"></script>
+  <script src="js/passwordToggle.js"></script>
+  <script src="js/billing.js"></script>
+  <script src="js/menu.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/reports.js"></script>
+  <script src="js/cash.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
